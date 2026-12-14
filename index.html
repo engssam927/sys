@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>선택강좌 취합기</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#F4F6F9;--card:#fff;--ink:#1B2433;--muted:#667189;--line:#DDE3EC;--pri:#0E6E6E;--pri2:#E3F3F2;--warn:#B45309;--warnbg:#FFF4E0;--bad:#B42318}
+@media (prefers-color-scheme:dark){:root{--bg:#10161F;--card:#18212E;--ink:#E7ECF4;--muted:#9AA7BD;--line:#2A3649;--pri:#4CC3BE;--pri2:#173B3C;--warn:#F5B454;--warnbg:#3A2C12;--bad:#FF8A80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:28px;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.drop{border:2px dashed var(--line);text-align:center;padding:26px 14px;cursor:pointer;border-radius:12px;background:var(--card)}
+.drop.over,.drop:hover{border-color:var(--pri);background:var(--pri2)}
+.drop b{font-size:18px}
+.drop small{display:block;color:var(--muted)}
+.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:8px;cursor:pointer}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700}
+.btn.pri:disabled{opacity:.4;cursor:default}
+.files{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fchip{display:flex;gap:8px;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 6px 5px 12px;font-size:14px}
+.fchip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:18px;line-height:1}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.stat{flex:1;min-width:130px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.stat b{display:block;font-size:26px;line-height:1.2}
+.stat span{color:var(--muted);font-size:14px}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+.warn summary{cursor:pointer;font-weight:700}
+.warn ul{margin:6px 0 0;padding-left:18px;max-height:180px;overflow:auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.tabs{display:flex;gap:6px}
+.tabs button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 16px;border-radius:8px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+label.chk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}
+.split{display:grid;grid-template-columns:270px minmax(0,1fr);gap:14px}
+@media (max-width:760px){.split{grid-template-columns:1fr}}
+.subs{display:grid;gap:6px;align-content:start;max-height:640px;overflow:auto}
+.sub{font:inherit;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 10px;cursor:pointer;position:relative;overflow:hidden}
+.sub i{position:absolute;left:0;top:0;bottom:0;background:var(--pri2);z-index:0}
+.sub span{position:relative;z-index:1;display:flex;justify-content:space-between;gap:8px}
+.sub[aria-pressed=true]{border-color:var(--pri);outline:2px solid var(--pri)}
+h2{font-size:20px;margin:0 0 6px}
+.cls{margin:14px 0 4px;font-weight:700;color:var(--muted);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:6px;padding:2px 10px;font-size:15px;background:var(--bg)}
+.chip small{color:var(--muted);margin-right:4px}
+.tw{overflow:auto;max-height:620px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);z-index:1}
+input[type=search]{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:220px}
+.empty{color:var(--muted);text-align:center;padding:30px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>선택강좌 취합기</h1>
+  <p class="lead">반별 엑셀 파일을 여러 개 올리면 "선택강좌" 시트를 하나로 합치고, 과목별 명단으로 정리해 줘요. 파일은 내 컴퓨터 밖으로 전송되지 않아요.</p>
+
+  <label class="drop" id="drop" for="fin">
+    <b>엑셀 파일을 여기에 끌어다 놓거나 눌러서 고르세요</b>
+    <small>.xlsx · .xls, 여러 개 한 번에 선택 가능 (A열 학번 5자리 · B열 이름 · C열 선택과목)</small>
+  </label>
+  <input type="file" id="fin" accept=".xlsx,.xls,.xlsm" multiple hidden>
+  <div class="files" id="files"></div>
+
+  <div class="stats" id="stats" hidden></div>
+  <details class="warn" id="issues" hidden></details>
+
+  <section id="work" hidden>
+    <div class="bar">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-t="sub" aria-selected="true">과목별 보기</button>
+        <button role="tab" data-t="all" aria-selected="false">전체 명단</button>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <label class="chk"><input type="checkbox" id="perSheet"> 과목별 시트도 만들기</label>
+        <button class="btn" id="clear">모두 지우기</button>
+        <button class="btn pri" id="dl">취합 파일 다운로드 (.xlsx)</button>
+      </div>
+    </div>
+    <div id="vSub" class="split"></div>
+    <div id="vAll" hidden></div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+const NONE = '(미선택)';
+let files = [], rows = [], issues = [], sel = null, tab = 'sub';
+
+/* ---------- 파일 읽기 ---------- */
+function parseWb(wb, name){
+  const warns = [];
+  let sn = wb.SheetNames.find(n => norm(n) === '선택강좌') || wb.SheetNames.find(n => norm(n).includes('선택'));
+  if (!sn){ sn = wb.SheetNames[0]; warns.push(`${name}: "선택강좌" 시트가 없어 첫 시트(${sn})를 읽었어요.`); }
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1, defval:'', raw:true});
+  const out = []; let skipped = 0;
+  aoa.forEach(r => {
+    const id = norm(r[0]);
+    if (/^\d{5}$/.test(id)) out.push({id, name: norm(r[1]), subj: norm(r[2])});
+    else if (id && !/학번|번호/.test(id)) skipped++;
+  });
+  if (skipped) warns.push(`${name}: 학번이 5자리 숫자가 아니라서 건너뛴 줄이 ${skipped}개 있어요.`);
+  if (!out.length) warns.push(`${name}: 읽은 학생이 0명이에요. 시트 구성을 확인해 주세요.`);
+  return {name, sheet: sn, rows: out, warns};
+}
+async function addFiles(list){
+  if (typeof XLSX === 'undefined'){ alert('엑셀 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
+  for (const f of list){
+    if (!/\.(xlsx|xls|xlsm)$/i.test(f.name)) continue;
+    try{
+      const wb = XLSX.read(await f.arrayBuffer(), {type:'array'});
+      const p = parseWb(wb, f.name);
+      files = files.filter(x => x.name !== f.name); files.push(p);
+    }catch(e){ files.push({name:f.name, sheet:'', rows:[], warns:[`${f.name}: 파일을 읽지 못했어요 (${e.message})`]}); }
+  }
+  files.sort((a,b) => a.name.localeCompare(b.name, 'ko', {numeric:true}));
+  refresh();
+}
+
+/* ---------- 합치기 ---------- */
+function merge(){
+  const seen = new Map(); rows = []; issues = [];
+  files.forEach(f => { issues.push(...f.warns); f.rows.forEach(r => {
+    const p = seen.get(r.id);
+    if (p){
+      if (p.name === r.name && p.raw === r.subj) issues.push(`중복: ${r.id} ${r.name} (${p.file}, ${f.name}) → 하나만 사용`);
+      else issues.push(`충돌: ${r.id} — ${p.name}/${p.raw||'빈칸'} (${p.file}) 와 ${r.name}/${r.subj||'빈칸'} (${f.name}) → 먼저 읽은 것 사용`);
+      return;
+    }
+    const o = {id:r.id, name:r.name, raw:r.subj, subj:r.subj || NONE, file:f.name,
+      g:+r.id[0], c:+r.id.slice(1,3), n:+r.id.slice(3)};
+    seen.set(r.id, o); rows.push(o);
+    if (!r.name) issues.push(`이름 없음: ${r.id} (${f.name})`);
+    if (!r.subj) issues.push(`선택과목 빈칸: ${r.id} ${r.name} (${f.name})`);
+  }); });
+  rows.sort((a,b) => a.id.localeCompare(b.id));
+}
+function groups(){
+  const m = new Map(); rows.forEach(r => { if (!m.has(r.subj)) m.set(r.subj, []); m.get(r.subj).push(r); });
+  return [...m.entries()].sort((a,b) => (a[0]===NONE) - (b[0]===NONE) || a[0].localeCompare(b[0], 'ko'));
+}
+
+/* ---------- 화면 ---------- */
+function refresh(){
+  merge();
+  $('#files').innerHTML = files.map((f,i) => `<span class="fchip">${esc(f.name)} <small>${f.rows.length}명</small><button data-i="${i}" aria-label="${esc(f.name)} 빼기">×</button></span>`).join('');
+  const has = rows.length > 0, gs = groups();
+  $('#stats').hidden = !files.length; $('#work').hidden = !files.length;
+  $('#stats').innerHTML = [[files.length,'파일'],[rows.length,'학생 수'],[gs.filter(g=>g[0]!==NONE).length,'과목 수'],[issues.length,'확인할 항목']]
+    .map(([n,l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+  const iss = $('#issues'); iss.hidden = !issues.length;
+  iss.innerHTML = `<summary>확인이 필요한 항목 ${issues.length}개</summary><ul>${issues.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`;
+  $('#dl').disabled = !has;
+  if (!gs.find(g => g[0] === sel)) sel = gs.length ? gs[0][0] : null;
+  renderSub(gs); renderAll();
+}
+function renderSub(gs){
+  const max = Math.max(1, ...gs.map(g => g[1].length));
+  const list = gs.map(([s,a]) => `<button class="sub" data-s="${esc(s)}" aria-pressed="${s===sel}"><i style="width:${a.length/max*100}%"></i><span><b>${esc(s)}</b><span>${a.length}명</span></span></button>`).join('');
+  let det = '<div class="empty">과목을 골라 보세요.</div>';
+  const cur = gs.find(g => g[0] === sel);
+  if (cur){
+    const by = new Map(); cur[1].forEach(r => { const k = `${r.g}학년 ${r.c}반`; if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
+    det = `<div class="card" style="margin:0"><div class="bar" style="margin:0"><h2>${esc(cur[0])} · ${cur[1].length}명</h2><button class="btn" id="copy">명단 복사</button></div>
+      <div class="chips">${[...by].map(([k,a]) => `<span class="chip"><small>${k}</small><b>${a.length}명</b></span>`).join('')}</div>
+      ${[...by].map(([k,a]) => `<div class="cls">${k} (${a.length}명)</div><div class="chips">${a.map(r => `<span class="chip"><small>${r.n}번</small>${esc(r.name)}</span>`).join('')}</div>`).join('')}</div>`;
+  }
+  $('#vSub').innerHTML = `<div class="subs">${list}</div><div>${det}</div>`;
+}
+function renderAll(){
+  const q = norm($('#q')?.value).toLowerCase();
+  const sub = rows.filter(r => !q || (r.id + r.name + r.subj + r.file).toLowerCase().includes(q));
+  $('#vAll').innerHTML = `<div class="bar"><input type="search" id="q" placeholder="학번·이름·과목 검색" value="${esc(q)}"><span style="color:var(--muted)">${sub.length}명 표시</span></div>
+    <div class="tw"><table><thead><tr><th>학번</th><th>학년</th><th>반</th><th>번호</th><th>이름</th><th>선택과목</th><th>출처 파일</th></tr></thead><tbody>${
+    sub.map(r => `<tr><td>${r.id}</td><td>${r.g}</td><td>${r.c}</td><td>${r.n}</td><td>${esc(r.name)}</td><td>${esc(r.subj)}</td><td>${esc(r.file)}</td></tr>`).join('')}</tbody></table></div>`;
+  const qi = $('#q'); if (qi && q){ qi.focus(); qi.setSelectionRange(q.length, q.length); }
+}
+
+/* ---------- 이벤트 ---------- */
+$('#fin').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+const drop = $('#drop');
+['dragover','dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
+$('#files').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ files.splice(+b.dataset.i, 1); refresh(); } });
+$('#clear').addEventListener('click', () => { files = []; refresh(); });
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  $('#vSub').hidden = tab !== 'sub'; $('#vAll').hidden = tab !== 'all';
+});
+$('#vSub').addEventListener('click', e => {
+  const b = e.target.closest('.sub');
+  if (b){ sel = b.dataset.s; renderSub(groups()); return; }
+  if (e.target.id === 'copy'){
+    const a = (groups().find(g => g[0] === sel) || [,[]])[1];
+    const t = a.map(r => `${r.id}\t${r.name}`).join('\n');
+    navigator.clipboard.writeText(t).then(() => { e.target.textContent = '복사됨!'; setTimeout(() => e.target.textContent = '명단 복사', 1500); });
+  }
+});
+$('#vAll').addEventListener('input', e => { if (e.target.id === 'q') renderAll(); });
+
+/* ---------- 다운로드 ---------- */
+function download(){
+  const wb = XLSX.utils.book_new(), gs = groups();
+  const put = (name, aoa, w) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = w.map(x => ({wch:x})); XLSX.utils.book_append_sheet(wb, ws, name); };
+  put('선택강좌', [['학번','이름','선택과목'], ...rows.map(r => [r.id, r.name, r.raw])], [10,12,22]);
+  put('전체(상세)', [['학번','학년','반','번호','이름','선택과목','출처 파일'], ...rows.map(r => [r.id,r.g,r.c,r.n,r.name,r.subj,r.file])], [10,6,6,6,12,22,28]);
+  const cls = [...new Set(rows.map(r => `${r.g}-${r.c}`))].sort((a,b) => a.localeCompare(b, 'ko', {numeric:true}));
+  put('과목별 인원', [['과목','합계', ...cls.map(c => c.replace('-','학년 ')+'반')],
+    ...gs.map(([s,a]) => [s, a.length, ...cls.map(c => a.filter(r => `${r.g}-${r.c}` === c).length || '')])], [22,8, ...cls.map(()=>9)]);
+  put('과목별 명단', (() => {
+    const n = Math.max(0, ...gs.map(g => g[1].length)), out = [gs.map(g => g[0])];
+    for (let i = 0; i < n; i++) out.push(gs.map(([,a]) => a[i] ? `${a[i].id} ${a[i].name}` : ''));
+    return out; })(), gs.map(() => 16));
+  if ($('#perSheet').checked){
+    const used = new Set(wb.SheetNames);
+    gs.forEach(([s,a]) => {
+      let nm = s.replace(/[\[\]:*?\/\\]/g, '_').slice(0, 28) || '과목', k = 2, base = nm;
+      while (used.has(nm)) nm = base.slice(0, 26) + '_' + k++;
+      used.add(nm);
+      put(nm, [['학번','이름'], ...a.map(r => [r.id, r.name])], [10,12]);
+    });
+  }
+  XLSX.writeFile(wb, '선택강좌_취합.xlsx');
+}
+$('#dl').addEventListener('click', download);
+</script>
+</body>
+</html>
